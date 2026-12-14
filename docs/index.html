@@ -1,0 +1,192 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Simulación interactiva de un elevador hidráulico con jeringas: trabajo como área bajo la curva, volumen por discos, presión hidrostática, principio de Pascal y optimización.">
+<title>Elevador hidráulico: la integral en acción</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<style>
+:root{--bg:#eef2f5;--card:#fff;--tx:#14212e;--mu:#526273;--ln:#cbd5de;--in:#c8102e;--out:#1463b8;--fr:#d98a00;--water:#4aa8e0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1821;--card:#17232f;--tx:#e8eef4;--mu:#9fb0c0;--ln:#31414f;--in:#ff6678;--out:#62a9f5;--fr:#f2b340;--water:#2f86bd;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:1150px;margin:auto;padding:16px}h1{font-size:1.7rem;margin:0}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:14px;margin-top:12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+canvas{width:100%;height:auto;display:block}button,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:6px;padding:5px 12px;cursor:pointer}
+button[aria-selected=true]{background:var(--tx);color:var(--bg)}nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+input[type=range]{flex:1;min-width:180px}input[type=number]{width:6.5em;font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-radius:4px}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--out);outline-offset:2px}
+.eq{font-size:1.05rem;overflow-x:auto;margin:.4em 0}.eq .katex{font-size:1.15em}.eq .ln{padding:.4em .5em;overflow-x:auto;overflow-y:hidden;border-radius:6px}.eq .hl{background:color-mix(in srgb,var(--out) 15%,transparent)}.eq .lb{color:var(--mu);font-size:.92rem;margin:.7em 0 .1em .5em}.rd{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:center}.mu{color:var(--mu)}.warn{color:var(--in);font-weight:600}
+section{display:none}section.on{display:block}
+table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:left}th{font-weight:400}td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+footer{margin:16px 0 4px;font-size:.9rem}
+</style></head><body><main>
+<h1>Elevador hidráulico: la integral en acción</h1>
+<div class="mu">Cálculo Integral (CBCI01), Grupo D: C. Ortiz, D. Valencia, A. Castro, B. Sáez</div>
+<p class="mu" style="margin:.5em 0 0">Mueve el deslizador o pulsa «Animar» para ver cómo sube el émbolo. Abajo, cada pestaña muestra una integral distinta del mismo sistema.</p>
+<div class="box"><canvas id="sys" width="1100" height="300" role="img" aria-label="Esquema del elevador: jeringa de entrada horizontal, manguera y jeringa de salida vertical con resorte"></canvas>
+<div class="row"><button id="play">Animar</button><input id="s" type="range" min="0" max="1" step="0.001" value="0" aria-label="Recorrido del émbolo">
+<button data-p="0">0 %</button><button data-p="0.56">56 %</button><button data-p="1">100 %</button></div>
+<div id="read" class="eq" aria-live="polite"></div></div>
+<details class="box"><summary>Cambiar parámetros</summary><div class="row" id="params"></div>
+<div class="row"><button id="reset">Volver a los valores de la presentación</button></div><p class="mu">k<sub>s</sub>, F₀ y la fricción son supuestos de diseño. Las dimensiones se midieron con pie de metro.</p></details>
+<div id="warn" class="warn"></div>
+<nav id="tabs" role="tablist" aria-label="Temas"></nav>
+
+<section data-t="Trabajo" data-id="trabajo" class="box"><h2>Trabajo: el área bajo la fuerza</h2>
+<div class="row">Sumas de Riemann <select id="met" aria-label="Método de Riemann"><option value="0.5">punto medio</option><option value="0">por la izquierda</option><option value="1">por la derecha</option></select>
+<input id="n" type="range" min="1" max="60" value="8" aria-label="Número de rectángulos"><b id="nv"></b><label><input id="rie" type="checkbox"> mostrar rectángulos</label></div>
+<div class="g"><div><b style="color:var(--in)">Entrada: poca fuerza, mucho recorrido</b><canvas id="c1" width="520" height="330" role="img" aria-label="Fuerza de entrada F₁ en función del recorrido x₁"></canvas></div>
+<div><b style="color:var(--out)">Salida: mucha fuerza, poco recorrido</b><canvas id="c2" width="520" height="330" role="img" aria-label="Fuerza de salida F₂ en función del recorrido x₂"></canvas></div></div>
+<div id="eW" class="eq"></div><p class="mu">En las integrales, x va en metros y F en newtons. Ambas gráficas usan la misma escala. La franja amarilla es el trabajo perdido por fricción. Como F es lineal, el punto medio da el valor exacto: en cada rectángulo lo que sobra compensa lo que falta.</p></section>
+
+<section data-t="Volumen" data-id="volumen" class="box"><h2>Boquilla cónica por el método de discos</h2>
+<div class="row">Discos: <input id="nd" type="range" min="1" max="60" value="6" aria-label="Número de discos"><b id="ndv"></b></div>
+<canvas id="cV" width="1000" height="340" role="img" aria-label="Boquilla cónica aproximada con discos cilíndricos"></canvas><div id="eV" class="eq"></div></section>
+
+<section data-t="Presión" data-id="presion" class="box"><h2>Fuerza hidrostática en una franja vertical (H = 8 cm, ancho 1 cm)</h2>
+<div class="row">Franjas: <input id="nh" type="range" min="1" max="40" value="8" aria-label="Número de franjas"><b id="nhv"></b>
+<select id="methh" aria-label="Presión que se usa en cada franja"><option value="0" selected>presión en el borde superior</option><option value="1">presión en el borde inferior</option><option value="0.5">presión en el centro</option></select></div>
+<canvas id="cH" width="1000" height="320" role="img" aria-label="Presión creciente con la profundidad dividida en franjas horizontales; la línea roja es la presión real"></canvas><div id="eH" class="eq"></div>
+<p class="mu">La línea roja es la presión real, que crece con la profundidad. Cada franja usa un solo valor de presión, así que con pocas franjas la suma se desvía del valor exacto. Como la presión es lineal, el punto medio da el valor exacto con cualquier número de franjas.</p></section>
+
+<section data-t="Pascal" data-id="pascal" class="box"><h2>La fuerza de salida crece con el cuadrado del diámetro</h2>
+<canvas id="cP" width="1000" height="360" role="img" aria-label="Gráfica de la fuerza de salida F₂ en función del diámetro D₂"></canvas><div id="eP" class="eq"></div></section>
+
+<section data-t="Optimización" data-id="optimizacion" class="box"><h2>¿Qué diámetro de salida cumple ambas metas?</h2>
+<canvas id="cO" width="1000" height="400" role="img" aria-label="Fuerza de entrada y carrera de salida en función del diámetro D₂, con la zona factible sombreada"></canvas><div id="eO" class="eq"></div></section>
+
+<section data-t="Resumen" data-id="resumen" class="box"><h2>Resultados con los parámetros actuales</h2>
+<div style="overflow-x:auto"><table id="tR"></table></div><p class="mu">La tabla se actualiza al cambiar los parámetros.</p></section>
+
+<footer class="mu">Modelo cuasiestático (se ignoran los efectos dinámicos). El montaje se simuló en Tinkercad.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),PI=Math.PI;
+const set=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
+const TX=String.raw,N=(v,d)=>f(v,d).replace(",","{,}").replace(/^-/,"{-}");
+const K=t=>{try{return window.katex?katex.renderToString(t,{throwOnError:false,strict:false}):t}catch(e){return t}};
+const ln=(t,c="")=>`<div class="ln ${c}">${K("\\displaystyle "+t)}</div>`;
+const BASE={D1:12,D2:20,ks:1200,F0:15,fr:1.1,dV:5};
+const LAB={D1:"D₁ (mm)",D2:"D₂ (mm)",ks:"kₛ (N/m)",F0:"F₀ (N)",fr:"Fricción (N)",dV:"ΔV (mL)"};
+let P={...BASE},p=0,playing=0;
+function model(P){const A1=PI*(P.D1/1000)**2/4,A2=PI*(P.D2/1000)**2/4,V=P.dV*1e-6,X1=V/A1,X2=V/A2,M=A2/A1;
+ const F2=x=>P.F0+P.ks*x,F1=x=>F2(x*A1/A2)/M,W=x=>P.F0*x+P.ks*x*x/2,Rc=P.D2/2,rb=1.5,L=10;
+ return{A1,A2,X1,X2,M,F1,F2,W,Rc,rb,L,cone:PI*L*(Rc*Rc+Rc*rb+rb*rb)/3/1000,r:x=>Rc-(Rc-rb)*x/L}}
+const f=(v,d=2)=>{let s=v.toFixed(d);if(/^-0(\.0+)?$/.test(s))s=s.slice(1);return s.replace(".",",")};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function ctx(id){const c=$(id),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.font="16px system-ui";g.fillStyle=g.strokeStyle=css("--tx");g.lineWidth=2;return[g,c.width,c.height]}
+function axes(id,xm,ym,xl,yl,x0=0){const[g,w,h]=ctx(id),X=x=>55+(x-x0)/(xm-x0)*(w-75),Y=y=>h-42-y/ym*(h-62);
+ g.fillStyle=css("--mu");g.strokeStyle=css("--ln");g.lineWidth=1;
+ for(let i=0;i<=5;i++){const x=x0+(xm-x0)*i/5,y=ym*i/5;g.beginPath();g.moveTo(55,Y(y));g.lineTo(w-20,Y(y));g.stroke();g.textAlign="right";g.fillText(f(y,ym<10?2:0),48,Y(y)+5);g.textAlign="center";g.fillText(f(x,xm-x0<12?1:0),X(x),h-22)}
+ g.fillText(xl,w/2,h-4);g.textAlign="left";g.fillText(yl,6,14);
+ const line=(fn,a,b,col)=>{g.strokeStyle=css(col);g.lineWidth=3;g.beginPath();for(let i=0;i<=200;i++){const x=a+(b-a)*i/200;g[i?"lineTo":"moveTo"](X(x),Y(fn(x)))}g.stroke()};
+ const area=(lo,hi,a,b,col,al=.35)=>{g.globalAlpha=al;g.fillStyle=css(col);g.beginPath();for(let i=0;i<=100;i++){const x=a+(b-a)*i/100;g[i?"lineTo":"moveTo"](X(x),Y(hi(x)))}for(let i=100;i>=0;i--){const x=a+(b-a)*i/100;g.lineTo(X(x),Y(lo(x)))}g.fill();g.globalAlpha=1};
+ const dot=(x,y,col,t)=>{g.fillStyle=css(col);g.beginPath();g.arc(X(x),Y(y),6,0,7);g.fill();if(t){g.textAlign="center";g.fillText(t,X(x),Y(y)-12)}};
+ return{g,X,Y,line,area,dot}}
+
+function system(m){const[g,w]=ctx("sys"),x1=m.X1*1000*p,x2=m.X2*1000*p,S=3.2;
+ const water=css("--water"),tx=css("--tx");
+ // entrada horizontal
+ const h1=P.D1*4,L1=Math.max(m.X1*1000,44)*S+40,px=110+x1*S,end=110+L1;
+ g.fillStyle=water;g.fillRect(px,190-h1/2,end-px,h1);g.strokeStyle=tx;g.strokeRect(110,190-h1/2,L1,h1);
+ g.fillStyle=css("--in");g.fillRect(px-10,190-h1/2,10,h1);g.fillRect(px-90,186,80,8);g.fillRect(px-98,170,8,40);
+ // manguera
+ g.strokeStyle=water;g.lineWidth=12;g.beginPath();g.moveTo(end,190);g.lineTo(760,190);g.lineTo(760,268);g.stroke();
+ // salida vertical
+ const w2=Math.min(P.D2*5,200),y=260-x2*S;g.lineWidth=2;g.fillStyle=water;g.fillRect(760-w2/2,y,w2,268-y);
+ g.strokeStyle=tx;g.strokeRect(760-w2/2,140,w2,128);g.fillStyle=css("--out");g.fillRect(760-w2/2,y-10,w2,10);g.fillRect(756,y-60,8,50);g.fillRect(730,y-68,60,8);
+ g.strokeStyle=css("--fr");g.lineWidth=4;g.beginPath();g.moveTo(760,40);const top=y-68;for(let i=1;i<12;i++)g.lineTo(760+(i%2?22:-22),40+(top-40)*i/12);g.lineTo(760,top);g.stroke();
+ g.fillStyle=tx;g.fillRect(710,32,100,8);g.textAlign="left";
+ g.fillText(`Entrada  D₁ = ${f(P.D1,1)} mm`,110,250);g.fillText(`x₁ = ${f(x1,1)} mm`,110,275);g.fillText(`F₁ = ${f(m.F1(x1/1000)+P.fr)} N`,110,120);
+ g.fillText(`Salida  D₂ = ${f(P.D2,1)} mm`,875,200);g.fillText(`x₂ = ${f(x2,1)} mm`,875,225);g.fillText(`F₂ = ${f(m.F2(x2/1000))} N`,875,100);g.fillText("Resorte",830,55)}
+
+function work(m){const xm=Math.max(m.X1,m.X2)*1000,ym=Math.max(m.F1(m.X1)+P.fr,m.F2(m.X2))*1.1,n=+$("n").value,d=+$("met").value;$("nv").textContent="n = "+n;
+ const one=(id,F,Xm,col,fr)=>{const a=axes(id,xm,ym,"x (mm)","F (N)"),L=Xm*1000,fn=x=>F(x/1000),c=L*p;
+  if($("rie").checked){const h=L/n;for(let i=0;i<n;i++){const y=fn((i+d)*h);a.g.strokeStyle=css(col);a.g.lineWidth=1;a.g.strokeRect(a.X(i*h),a.Y(y),a.X((i+1)*h)-a.X(i*h),a.Y(0)-a.Y(y))}}
+  a.area(x=>0,fn,0,c,col);if(fr){a.area(fn,x=>fn(x)+P.fr,0,c,"--fr",.8);a.line(x=>fn(x)+P.fr,0,L,"--fr")}a.line(fn,0,L,col);a.dot(c,fn(c),col)};
+ one("c1",m.F1,m.X1,"--in",1);one("c2",m.F2,m.X2,"--out",0);
+ const h=m.X2/n,R=dd=>{let s=0;for(let i=0;i<n;i++)s+=m.F2((i+dd)*h)*h;return s};
+ const x2=m.X2*p,x1=m.X1*p,Wo=m.W(x2),Wr=Wo+P.fr*x1,T=m.W(m.X2),Tr=T+P.fr*m.X1;
+ const rs=[["por la izquierda",0],["por la derecha",1],["punto medio",.5]].map(([t,dd])=>{const v=R(dd);return ln(TX`\text{${t}:}\quad ${N(v,5)}\ \mathrm{J}\qquad(\text{error }${N(v-T,5)}\ \mathrm{J})`,dd===d?"hl":"")}).join("");
+ set("eW",ln(TX`W_{\text{salida}}=\int_{0}^{${N(x2,5)}}\left(${N(P.F0,1)}+${N(P.ks,0)}\,x\right)dx=\mathbf{${N(Wo,4)}\ \mathrm{J}}`)
+ +ln(TX`W_{\text{entrada, ideal}}=\mathbf{${N(Wo,4)}\ \mathrm{J}}\qquad W_{\text{entrada, real}}=\mathbf{${N(Wr,4)}\ \mathrm{J}}`)
+ +ln(TX`\text{Recorrido completo: }\ \eta=\frac{${N(T,4)}}{${N(Tr,4)}}=\mathbf{${N(100*T/Tr)}\ \%}`)
+ +`<div class="lb">Riemann con n = ${n}, recorrido completo (resaltado: el método elegido):</div>`+rs)}
+
+function pascal(m){const F1=m.F1(m.X1),fn=d=>F1*(d/P.D1)**2,a=axes("cP",40,fn(40)*1.1,"D₂ (mm)","F₂ (N)");a.line(fn,0,40,"--out");a.dot(P.D2,fn(P.D2),"--in",`${f(fn(P.D2),1)} N`);
+ set("eP",ln(TX`\frac{F_1}{A_1}=\frac{F_2}{A_2}\ \Rightarrow\ F_2(D_2)=\frac{F_1}{D_1^{2}}\,D_2^{2}`)
+ +ln(TX`F_1=${N(F1)}\ \mathrm{N}\ \text{(fija)}\qquad \mathrm{VMI}=\left(\frac{${N(P.D2,0)}}{${N(P.D1,0)}}\right)^{2}=\mathbf{${N(m.M)}}`)
+ +`<div class="lb">Duplicar ${K("D_2")} cuadruplica ${K("F_2")}.</div>`)}
+
+function cone(m){const n=+$("nd").value,[g]=ctx("cV"),S=Math.min(70,150/m.Rc),h=m.L/n;$("ndv").textContent="n = "+n;let V=0;
+ for(let i=0;i<n;i++){const r=m.r((i+.5)*h);V+=PI*r*r*h/1000;const x=200+i*h*600/m.L;g.fillStyle=css("--water");g.fillRect(x,170-r*S,h*600/m.L,2*r*S);g.strokeRect(x,170-r*S,h*600/m.L,2*r*S)}
+ g.strokeStyle=css("--in");g.beginPath();for(const s of[-1,1]){g.moveTo(200,170+s*m.Rc*S);g.lineTo(800,170+s*m.rb*S)}g.stroke();
+ g.fillStyle=css("--tx");g.fillText("x = 0",180,335);g.fillText("x = 10 mm",770,335);
+ set("eV",ln(TX`r(x)=${N(m.Rc,1)}-${N((m.Rc-m.rb)/m.L)}\,x\qquad(x,\,r\ \text{en mm})`)
+ +ln(TX`V=\pi\int_{0}^{10}r(x)^{2}\,dx=\mathbf{${N(m.cone,3)}\ \mathrm{mL}}`)
+ +ln(TX`\text{Con }${n}\text{ discos: }V\approx\sum_{i=1}^{${n}}\pi\,r_i^{2}\,\Delta x=${N(V,3)}\ \mathrm{mL}\qquad(\text{error }${N(V-m.cone,4)}\ \mathrm{mL})`)
+ +ln(TX`\pi r_1^{2}x_1=\pi r_2^{2}x_2=\mathbf{${N(P.dV)}\ \mathrm{mL}}\qquad(x_1=${N(m.X1*1000)}\ \mathrm{mm},\ x_2=${N(m.X2*1000)}\ \mathrm{mm})`)
+ +`<div class="lb">El volumen del cono es volumen muerto: el émbolo no lo desplaza y hay que purgarlo.</div>`)}
+
+function hydro(m){const n=+$("nh").value,d=+$("methh").value,[g]=ctx("cH"),q=998.2*9.81,H=.08,w=.01,h=H/n;$("nhv").textContent="n = "+n;
+ // franjas: cada una usa la presión en el punto elegido (borde superior, inferior o centro)
+ for(let i=0;i<n;i++){const L=(i+d)*h/H*600,y=20+i*280/n;g.fillStyle=css("--water");g.fillRect(250,y,L,280/n);g.strokeStyle=css("--tx");g.lineWidth=1;g.strokeRect(250,y,L,280/n)}
+ // presión real
+ g.strokeStyle=css("--in");g.lineWidth=3;g.beginPath();g.moveTo(250,20);g.lineTo(850,300);g.stroke();
+ g.fillStyle=css("--tx");g.textAlign="left";g.fillText("y = 0 (superficie)",90,30);g.fillText("y = 8 cm",150,300);g.fillText(`P = ${f(q*H,1)} Pa`,860,295);
+ const sum=dd=>{let s=0;for(let i=0;i<n;i++)s+=q*(i+dd)*h*w*h;return s},exact=q*w*H*H/2,S=sum(d),fondo=q*H*m.A2;
+ const rs=[["borde superior",0],["borde inferior",1],["centro",.5]].map(([t,dd])=>{const v=sum(dd);return ln(TX`\text{presión en el ${t}:}\quad ${N(v,4)}\ \mathrm{N}\qquad(\text{error }${N(v-exact,4)}\ \mathrm{N})`,dd===d?"hl":"")}).join("");
+ set("eH",ln(TX`F=\int_{0}^{0{,}08}\rho\,g\,y\,w\,dy=\mathbf{${N(exact,4)}\ \mathrm{N}}`)
+ +`<div class="lb">Con ${n} franjas de ${K(TX`\Delta y=${N(h*1000,2)}\ \mathrm{mm}`)}:</div>`
+ +ln(TX`F\approx\sum_{i}\rho\,g\,y_i\,w\,\Delta y=\mathbf{${N(S,4)}\ \mathrm{N}}\qquad(\text{error }${N(S-exact,4)}\ \mathrm{N})`)
+ +`<div class="lb">Presión usada en cada franja (resaltado: la elegida):</div>`+rs
+ +`<div class="lb">Fondo: ${K(TX`\rho\,g\,H\,A_2=${N(fondo,4)}\ \mathrm{N}`)}, apenas ${f(100*fondo/m.F2(m.X2))} % de ${K(TX`F_{2,\text{máx}}`)}: es despreciable.</div>`)}
+
+function optim(m){const at=d=>model({...P,D2:d}),F=d=>{const q=at(d);return q.F1(q.X1)},X=d=>at(d).X2*1000,ym=Math.max(35,F(15),X(15))*1.1,a=axes("cO",40,ym,"D₂ (mm)","N o mm",15);
+ const ok=[];for(let d=15;d<=40;d+=.01)if(F(d)<=15&&X(d)>=15)ok.push(d);
+ if(ok.length){a.g.globalAlpha=.25;a.g.fillStyle="#2a9d5c";a.g.fillRect(a.X(ok[0]),a.Y(ym),a.X(ok.at(-1))-a.X(ok[0]),a.Y(0)-a.Y(ym));a.g.globalAlpha=1}
+ a.line(x=>15,15,40,"--fr");a.line(F,15,40,"--in");a.line(X,15,40,"--out");
+ [[15,"A"],[20,"B"],[30,"C"],[40,"D"]].forEach(([d,t])=>{a.dot(d,F(d),"--in",t);a.dot(d,X(d),"--out")});
+ a.dot(P.D2,F(P.D2),"--tx");
+ set("eO",`<div style="color:var(--in)">Rojo: ${K("F_1")} máx. ideal (debe ser ${K(TX`\le 15\ \mathrm{N}`)})</div><div style="color:var(--out)">Azul: carrera ${K(TX`\Delta x_2`)} (debe ser ${K(TX`\ge 15\ \mathrm{mm}`)})</div>`
+ +(ok.length?ln(TX`\text{Zona factible: }\ \mathbf{${N(ok[0])}\le D_2\le ${N(ok.at(-1))}\ \mathrm{mm}}`)+`<div class="lb">El calibre comercial que cae dentro de los casos evaluados es 20 mm.</div>`:`<div>Con estos parámetros ningún diámetro cumple ambas metas.</div>`))}
+
+function resumen(m){const q=998.2*9.81,H=.08,T=m.W(m.X2),Tr=T+P.fr*m.X1,
+ rows=[[`Relación de áreas ${K(TX`\mathrm{VMI}=A_2/A_1`)}`,f(m.M,4),""],[`Carrera de entrada ${K("x_1")}`,f(m.X1*1000,3),"mm"],[`Carrera de salida ${K("x_2")}`,f(m.X2*1000,3),"mm"],
+ [`${K("F_2")} máxima (salida)`,f(m.F2(m.X2)),"N"],[`${K("F_1")} máxima, ideal`,f(m.F1(m.X1)),"N"],[`${K("F_1")} máxima, con fricción`,f(m.F1(m.X1)+P.fr),"N"],
+ ["Trabajo de salida",f(T,4),"J"],["Trabajo de entrada, ideal",f(T,4),"J"],["Trabajo de entrada, real",f(Tr,4),"J"],["Eficiencia",f(100*T/Tr),"%"],
+ ["Volumen de la boquilla cónica (volumen muerto)",f(m.cone,3),"mL"],["Fuerza hidrostática en el fondo",f(q*H*m.A2,4),"N"],[`Fuerza hidrostática en una franja de ${K(TX`8\times1\ \mathrm{cm}`)}`,f(q*.01*H*H/2,4),"N"]];
+ $("tR").innerHTML=rows.map(r=>`<tr><th scope="row">${r[0]}</th><td><b>${r[1]}</b> <span class="mu">${r[2]}</span></td></tr>`).join("")}
+
+const draws={Trabajo:work,Volumen:cone,"Presión":hydro,Pascal:pascal,"Optimización":optim,Resumen:resumen};
+let tab="Trabajo";
+function render(){const m=model(P);system(m);draws[tab](m);$("s").value=p;
+ set("read",`<div class="rd"><span>Recorrido <b>${f(100*p,0)} %</b></span>${K(TX`x_2=${N(m.X2*1000*p,1)}\ \mathrm{mm}`)}${K(TX`F_2=${N(m.F2(m.X2*p),1)}\ \mathrm{N}`)}${K(TX`W=\mathbf{${N(m.W(m.X2*p),4)}\ \mathrm{J}}`)}</div>`);
+ $("warn").textContent=(P.dV>5?"ΔV supera los 5 mL de la jeringa de entrada: no es realizable con ella. ":"")+(m.X2>.064?"La carrera de salida es demasiado larga para la jeringa.":"")}
+
+// pestañas (con enlace directo: #trabajo, #presion, ...)
+const secs=[...document.querySelectorAll("section")];
+function show(id){const s=secs.find(x=>x.dataset.id===id)||secs.find(x=>x.dataset.id==="trabajo");tab=s.dataset.t;
+ secs.forEach(x=>x.classList.toggle("on",x===s));[...$("tabs").children].forEach(x=>x.setAttribute("aria-selected",x.dataset.id===s.dataset.id));render()}
+secs.forEach(s=>{const b=document.createElement("button");b.textContent=s.dataset.t;b.setAttribute("role","tab");b.dataset.id=s.dataset.id;
+ b.onclick=()=>{history.replaceState(null,"","#"+s.dataset.id);show(s.dataset.id)};$("tabs").append(b)});
+$("tabs").onkeydown=e=>{const t=[...$("tabs").children],i=t.indexOf(document.activeElement);if(i<0||!/^Arrow(Left|Right)$/.test(e.key))return;
+ const n=t[(i+(e.key==="ArrowRight"?1:t.length-1))%t.length];n.focus();n.click()};
+
+// parámetros
+for(const k in BASE){const l=document.createElement("label");l.innerHTML=LAB[k]+` <input type="number" id="i_${k}" value="${BASE[k]}" step="any">`;$("params").append(l);
+ l.querySelector("input").oninput=e=>{const v=parseFloat(e.target.value),min={D1:5,D2:10,ks:0,F0:0,fr:0,dV:.1}[k],ok=v>=min&&v<=(k[0]==="D"?40:1e4);
+  e.target.style.borderColor=ok?"":css("--in");e.target.title=ok?"":`Valor fuera de rango (mín. ${min}, máx. ${k[0]==="D"?40:1e4})`;
+  if(ok){P[k]=v;render()}}}
+$("reset").onclick=()=>{P={...BASE};for(const k in BASE){$("i_"+k).value=BASE[k];$("i_"+k).style.borderColor="";$("i_"+k).title=""}render()};
+
+// controles del recorrido y de cada pestaña
+["s","n","met","rie","nd","nh","methh"].forEach(i=>$(i).oninput=()=>{if(i==="s"){p=+$("s").value;playing=0;$("play").textContent="Animar"}render()});
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{p=+b.dataset.p;playing=0;$("play").textContent="Animar";render()});
+let last,hold=0,raf;function tick(t){if(!playing)return;const dt=Math.min(t-(last||t),100);last=t;
+ if(p>=1){hold-=dt;if(hold<=0)p=0}else{p=Math.min(1,p+dt/5000);if(p>=1)hold=700}
+ render();raf=requestAnimationFrame(tick)}
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Pausar":"Animar";cancelAnimationFrame(raf);if(playing){if(p>=1)p=0;hold=0;last=0;raf=requestAnimationFrame(tick)}};
+matchMedia("(prefers-color-scheme:dark)").onchange=render;
+show(location.hash.slice(1));
+</script></body></html>
